@@ -1,0 +1,316 @@
+﻿@{
+    ViewBag.Title = "Home Page";
+}
+
+<link href="~/Content/bootstrap.min.css" rel="stylesheet" />
+
+<div class="panel panel-primary">
+    <div class="row mb-3 align-items-end">
+        <div class="col-md-3">
+            <label for="fechaInicio" class="form-label">Fecha Inicio</label>
+            <input type="date" id="fechaInicio" class="form-control" />
+        </div>
+        <div class="col-md-3">
+            <label for="fechaFin" class="form-label">Fecha Fin</label>
+            <input type="date" id="fechaFin" class="form-control" />
+        </div>
+        <div class="col-md-3">
+            <label for="tipoMovimiento" class="form-label">Tipo de Movimiento</label>
+            <select id="tipoMovimiento" class="form-control">
+                <option value="0">TODOS</option>
+                <option value="I">INGRESO</option>
+                <option value="S">SALIDA</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label for="nroDocumento" class="form-label">Nro. Documento</label>
+            <input type="text" id="nroDocumento" class="form-control" />
+        </div>
+    </div>
+    <div class="mb-3 text-end" >
+        <button class="btn btn-primary" id="btnActualizar">Visualizar <i class="fas fa-sync-alt"></i></button>
+        <button class="btn btn-secondary" id="btnLimpiar">Limpiar <i class="fas fa-trash-alt"></i></button>
+        <button class="btn btn-success" id="btnCrear">Registrar Nuevo Producto <i class="fas fa-plus"></i></button>
+    </div>
+
+    <table class="table table-bordered">
+        <thead>
+            <tr>
+                <th class="text-center">ID</th>
+                <th class="text-center">Producto</th>
+                <th class="text-center">Compañía</th>
+                <th class="text-center">Almacen</th>
+                <th class="text-center">Tipo Movimiento</th>
+                <th class="text-center">Tipo Documento</th>
+                <th class="text-center">Nro Documento</th>
+                <th class="text-center">Acciones</th>
+            </tr>
+        </thead>
+        <tbody id="tablaAsistencia">
+        </tbody>
+    </table>
+</div>
+
+@*<script>
+    $(document).ready(function () {
+        $.ajax({
+            type: 'POST',
+            url: '@Url.Action("fnListaInventarioProductos", "Home")',
+            data: { vCodProducto: "BV-001" },
+            success: function (data) {
+                if (data.iTipoResultado === 1) {
+                    console.log("Resultado OK:", data.sValor1);
+                } else {
+                    console.error("Error del servidor:", data.sMensajeError);
+                }
+            },
+            error: function (xhr, status, error) {
+                console.error("Error AJAX:", error);
+            }
+        });
+    });
+    </script>*@
+
+<script>
+    function fnDatosDefecto() {
+        let fecha = new Date();
+        let primero = new Date(fecha.getFullYear(), fecha.getMonth(), 1).toISOString().split('T')[0];
+        let ultimo = new Date(fecha.getFullYear(), fecha.getMonth() + 1, 0).toISOString().split('T')[0];
+        $('#fechaInicio').val(primero);
+        $('#fechaFin').val(ultimo);
+    }
+
+    function cargarDatos() {
+        let filtros = {
+            //vCodPlanilla: "PROV001",
+            fechaInicio: $('#fechaInicio').val(),
+            fechaFin: $('#fechaFin').val(),
+            tipoMovimiento: $('#tipoMovimiento').val(),
+            nroDocumento: $('#nroDocumento').val()
+        };
+
+        $.ajax({
+            type: 'POST',
+            url: '@Url.Action("fnListaInventarioProductos", "Home")',
+            data: filtros,
+            success: function (data) {
+                if (data.iTipoResultado === 1) {
+                    let cadena = data.sValor1;
+                    let filas = cadena.split("¬");
+
+                    let html = '';
+                    filas.forEach(fila => {
+                        let campos = fila.split("|");
+                        if (campos.length === 7) {
+                            let tipoTexto = campos[4] === 'I' ? 'Ingreso' : 'Salida';
+                            html += `
+                                <tr data-id="${campos[0]}">
+                                    <td class="text-center">${campos[0]}</td>
+                                    <td class="text-center">${campos[1]}</td>
+                                    <td class="editable" style="text-align: center;" data-campo="compania">${campos[2]}</td>
+                                    <td class="editable" style="text-align: center;" data-campo="direccion">${campos[3]}</td>
+                                    <td class="editable" style="text-align: center;" data-campo="tipo">${tipoTexto}</td>
+                                    <td class="text-center">${campos[5]}</td>
+                                    <td class="text-center">${campos[6]}</td>
+                                    <td class="text-center">
+                                        <button class="btn btn-sm btn-primary btn-editar">Editar</button>
+                                        <button class="btn btn-sm btn-danger btn-eliminar">Eliminar</button>
+                                    </td>
+                                </tr>`;
+                        }
+                    });
+
+                    $("#tablaAsistencia").html(html);
+                } else {
+                    console.error("Error de servidor:", data.sMensajeError);
+                }
+            },
+            error: function (xhr, status, error) {
+                console.error("Error AJAX:", error);
+            }
+        });
+    }
+
+    $(document).ready(function () {
+        fnDatosDefecto();
+        cargarDatos();
+
+        $("#btnActualizar").click(function () {
+            cargarDatos();
+        });
+
+        $("#btnLimpiar").click(function () {
+            $('#tipoMovimiento').val('0');
+            $('#nroDocumento').val('');
+            fnDatosDefecto();
+        });
+
+        // Editar fila
+        $("#tablaAsistencia").on("click", ".btn-editar", function () {
+            let fila = $(this).closest("tr");
+
+            if ($(this).text() === "Editar") {
+                fila.find(".editable").each(function () {
+                    let texto = $(this).text();
+                    let campo = $(this).data("campo");
+                    if (campo === "tipo") {
+                        $(this).html(`
+                            <select class="form-control form-control-sm">
+                                <option value="I" ${texto === 'Ingreso' ? 'selected' : ''}>Ingreso</option>
+                                <option value="S" ${texto === 'Salida' ? 'selected' : ''}>Salida</option>
+                            </select>`);
+                    } else {
+                        let maxLength = 50;
+                        if (campo === "nombre") maxLength = 5;
+                        else if (campo === "compania") maxLength = 5;
+                        else if (campo === "direccion") maxLength = 10;
+                        else if (campo === "tipoDoc") maxLength = 2;
+                        else if (campo === "correlativo") maxLength = 7;
+
+                        //$(this).html(`<input class="form-control form-control-sm" value="${texto}" />`);
+                        $(this).html(`<input class="form-control form-control-sm" value="${texto}" maxlength="${maxLength}" />`);
+                    }
+                });
+                $(this).text("Guardar").removeClass("btn-primary").addClass("btn-success");
+            } else {
+                let nuevoDatos = {};
+                fila.find(".editable").each(function () {
+                    let campo = $(this).data("campo");
+                    let valor = $(this).find("input, select").val();
+                    nuevoDatos[campo] = valor;
+                    $(this).html(campo === "tipo" ? (valor === "I" ? "Ingreso" : "Salida") : valor);
+                });
+
+                let id = fila.data("id");
+                console.log("ID GUARDADO:", id, nuevoDatos);
+             //======================================
+                let nuevoRegistro = {
+                     id: id,
+                     compania: nuevoDatos.compania,
+                     direccion: nuevoDatos.direccion,
+                     tipo: nuevoDatos.tipo
+                };
+            console.log(nuevoRegistro);
+            $.ajax({
+                type: 'POST',
+                url: '@Url.Action("ActualizarRegistro", "Home")', // Asegúrate que exista
+                data: nuevoRegistro,
+                success: function (data) {
+                    if (data.iTipoResultado === 1) {
+                        alert("REGISTRO ACTUALIZADO CORRECTAMENTE");
+                        cargarDatos(); // recargar la tabla
+                    } else {
+                        alert("ERROR AL GUARDAR: " + data.sMensajeError);
+                    }
+                },
+                error: function (xhr, status, error) {
+                    console.error("Error AJAX:", error);
+                    alert("ERROR AL ACTUALIZAR EL REGISTRO");
+                }
+            });
+            //======================================
+
+                $(this).text("Editar").removeClass("btn-success").addClass("btn-primary");
+
+                cargarDatos(); // volver a cargar los datos
+            }
+        });
+
+        // Eliminar fila
+        $("#tablaAsistencia").on("click", ".btn-eliminar", function () {
+            let fila = $(this).closest("tr");
+            let id = fila.data("id");
+
+            if (confirm("¿ESTA SEGURO DE ELIMINAR ESTE REGISTRO?")) {
+                //fila.remove();
+                console.log("ID ELIMINADO:", id);
+                 $.ajax({
+                    type: "POST",
+                    url: '@Url.Action("fnEliminarRegistro", "Home")',
+                    data: { id: id },
+                    success: function (data) {
+                        if (data.iTipoResultado === 1) {
+                            fila.remove();
+                            console.log("ID ELIMINADO:", id);
+                        } else {
+                            alert(data.sMensaje);
+                        }
+                    },
+                    error: function () {
+                        alert("OCURRIO UN ERROR AL ELIMINAR !");
+                    }
+                 });
+            }
+        });
+
+        // Crear registro
+        $('#btnCrear').click(function () {
+            let nuevaFila = `
+                <tr>
+                    <td>Nuevo</td>
+                    <td><input class="form-control form-control-sm" maxlength="5" /></td>
+                    <td><input class="form-control form-control-sm" maxlength="5" /></td>
+                    <td><input class="form-control form-control-sm" maxlength="10"/></td>
+                    <td>
+                        <select class="form-control form-control-sm">
+                            <option value="I">Ingreso</option>
+                            <option value="S">Salida</option>
+                        </select>
+                    </td>
+                    <td><input class="form-control form-control-sm" maxlength="2" /></td>
+                    <td><input class="form-control form-control-sm" maxlength="7" /></td>
+                    <td>
+                        <button class="btn btn-sm btn-success btn-guardar-nuevo">Guardar</button>
+                        <button class="btn btn-sm btn-danger btn-cancelar-nuevo">Quitar</button>
+                    </td>
+                </tr>`;
+
+            $('#tablaAsistencia').prepend(nuevaFila);
+        });
+
+        // Guardar nuevo registro
+        $("#tablaAsistencia").on("click", ".btn-guardar-nuevo", function () {
+            let fila = $(this).closest("tr");
+            let campos = fila.find("input, select").map(function () {
+                return $(this).val();
+            }).get();
+
+            console.log("Nuevo registro:", campos);
+            //======================================
+             let nuevoRegistro = {
+                nombre: campos[0],
+                compania: campos[1],
+                direccion: campos[2],
+                tipo: campos[3],
+                serie: campos[4],
+                correlativo: campos[5]
+            };
+            console.log(nuevoRegistro);
+            $.ajax({
+                type: 'POST',
+                url: '@Url.Action("fnGuardarInventarioProducto", "Home")', // Asegúrate que exista
+                data: nuevoRegistro,
+                success: function (data) {
+                    if (data.iTipoResultado === 1) {
+                        alert("REGISTRO GUARDADO CORRECTAMENTE ! ");
+                        cargarDatos(); // recargar la tabla
+                    } else {
+                        alert("Error al guardar: " + data.sMensajeError);
+                    }
+                },
+                error: function (xhr, status, error) {
+                    console.error("Error AJAX:", error);
+                    alert("ERROR AL GUARDAR EL REGISTRO");
+                }
+            });
+            //======================================
+            cargarDatos();
+        });
+
+        // Quitar nueva fila sin guardar
+        $("#tablaAsistencia").on("click", ".btn-cancelar-nuevo", function () {
+            $(this).closest("tr").remove();
+        });
+    });
+</script>
+
